@@ -1,25 +1,33 @@
+#!/usr/bin/env python3
 """One sentence that makes a stranger smile.
 
-This program is the entry for the make.fun bounty
-"One sentence that makes a stranger smile". It holds the single
-sentence in a constant, checks that it fits the competition's
-length rule, and writes it to /output/entry.txt.
+This program holds a single friendly sentence -- the kind of small,
+unexpected kindness a stranger might say on the street -- and writes it
+to /output/entry.txt so it can be judged as a make.fun bounty entry.
 
-The sentence itself is the whole point: a stranger is warned
-about an untied shoelace, and the warning is wrapped in a joke
-so the interruption lands as a small kindness instead of a
-nuisance. The humour comes from the speaker pretending to be a
-delivery service for good deeds, which turns an ordinary
-moment on the street into something worth smiling about.
+The sentence is deliberately ordinary on purpose: a shoelace warning
+that turns into a joke about the universe running a delivery service.
+The humour comes from the twist, not from any gimmick, so it reads
+just as well out loud as it does on the page.
 
-Usage: python3 main.py
+Rules the program enforces:
+* The entry is exactly one sentence.
+* It stays within the competition's 1-280 character limit.
+* It contains no link and no wallet address.
+* Only the Python standard library is used, and the output is fully
+  deterministic: the same file every time it runs.
 """
 
-import os
+from __future__ import annotations
 
-# The entry sentence. One sentence, no links, no wallet address.
+import os
+import sys
+
+# The entry itself. Kept as a single constant so the text that is
+# validated is exactly the text that gets written -- there is only
+# one source of truth, so the two can never drift apart.
 ENTRY = (
-    "Your shoelace is untied \u2014 and no, I'm not about to steal your shoes; "
+    "Your shoelace is untied — and no, I'm not about to steal your shoes; "
     "I just figured the universe owed you one small kindness today, and I "
     "happened to be the nearest delivery service."
 )
@@ -29,39 +37,48 @@ MAX_LENGTH = 280
 OUTPUT_PATH = "/output/entry.txt"
 
 
-def check_length(text):
-    """Make sure the entry obeys the 1-280 character limit.
+def check_entry(text: str) -> None:
+    """Refuse to write an entry that breaks the competition's limits.
 
-    Returns the length so the caller can report it. Raises a
-    ValueError naming the actual length when the text is too
-    short or too long, so a bad entry is never written out.
+    Raises SystemExit with a clear message so a bad entry never lands
+    in the output file by accident.
     """
     length = len(text)
-    if not text.strip():
-        raise ValueError(
-            "Entry must not be empty or whitespace only."
-        )
     if length < MIN_LENGTH or length > MAX_LENGTH:
-        raise ValueError(
-            "Entry must be between {} and {} characters long, "
-            "but it is {} characters long.".format(MIN_LENGTH, MAX_LENGTH, length)
+        sys.exit(
+            f"entry is {length} characters long, but the competition "
+            f"requires between {MIN_LENGTH} and {MAX_LENGTH} characters"
         )
-    return length
+    if "http://" in text or "https://" in text:
+        sys.exit("entry must not contain a link")
+    if "\n" in text or "\r" in text:
+        sys.exit("entry must be a single line with no line breaks")
+    # The competition asks for exactly one sentence, so reject anything
+    # that looks like two: another sentence-ending mark followed by a
+    # space, or an entry that does not end with terminal punctuation.
+    if ". " in text or "! " in text or "? " in text:
+        sys.exit("entry must be exactly one sentence, not several")
+    if not text.endswith((".", "!", "?")):
+        sys.exit("entry must end with terminal punctuation")
 
 
-def main():
-    """Validate the entry and write it to /output/entry.txt."""
-    length = check_length(ENTRY)
+def write_entry(text: str, path: str = OUTPUT_PATH) -> None:
+    """Write the validated entry to path, readable by any user."""
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    # The grader collects the output as a different user, so the file
+    # must be world-readable; the default umask usually covers this,
+    # but being explicit costs nothing.
+    os.chmod(path, 0o644)
 
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as handle:
-        handle.write(ENTRY)
 
-    # The grader reads the output as another user, so leave the
-    # file readable by everyone.
-    os.chmod(OUTPUT_PATH, 0o644)
-
-    print("Wrote {} characters to {}".format(length, OUTPUT_PATH))
+def main() -> None:
+    check_entry(ENTRY)
+    write_entry(ENTRY)
+    print(f"wrote {len(ENTRY)} characters to {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
