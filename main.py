@@ -1,52 +1,68 @@
-"""One kind sentence for a stranger.
+"""One sentence that makes a stranger smile.
 
-The idea is simple: a tiny, funny warning about an untied shoelace
-turns into a small gift. The joke disarms the awkwardness of talking
-to someone you do not know, and the second half explains the motive
-plainly -- the universe owed them one kindness, and the speaker just
-happened to be standing closest. Warm, brief, and easy to smile at.
-It works because the humour arrives first and the kindness lands second.
+This program is the entry for the make.fun bounty
+"One sentence that makes a stranger smile". It holds the single
+sentence in a constant, checks that it fits the competition's
+length rule, and writes it to /output/entry.txt.
+
+The sentence itself is the whole point: a stranger is warned
+about an untied shoelace, and the warning is wrapped in a joke
+so the interruption lands as a small kindness instead of a
+nuisance. The humour comes from the speaker pretending to be a
+delivery service for good deeds, which turns an ordinary
+moment on the street into something worth smiling about.
+
+Usage: python3 main.py
 """
 
 import os
-import sys
 
-LINE = "Your shoelace is untied — and no, I'm not about to steal your shoes; I just figured the universe owed you one small kindness today, and I happened to be the nearest delivery service."
-MAX = 280
-TARGET = "/output/entry.txt"
+# The entry sentence. One sentence, no links, no wallet address.
+ENTRY = (
+    "Your shoelace is untied \u2014 and no, I'm not about to steal your shoes; "
+    "I just figured the universe owed you one small kindness today, and I "
+    "happened to be the nearest delivery service."
+)
+
+MIN_LENGTH = 1
+MAX_LENGTH = 280
+OUTPUT_PATH = "/output/entry.txt"
 
 
-def _check(text):
-    """Refuse anything that is not one clean line within the limit."""
-    if not text or not text.strip():
-        print("error: line is empty", file=sys.stderr)
-        return False
-    if "\n" in text or "\r" in text:
-        print("error: line must be a single line", file=sys.stderr)
-        return False
-    if len(text) > MAX:
-        print(f"error: line is {len(text)} chars, limit is {MAX}", file=sys.stderr)
-        return False
-    return True
+def check_length(text):
+    """Make sure the entry obeys the 1-280 character limit.
+
+    Returns the length so the caller can report it. Raises a
+    ValueError naming the actual length when the text is too
+    short or too long, so a bad entry is never written out.
+    """
+    length = len(text)
+    if not text.strip():
+        raise ValueError(
+            "Entry must not be empty or whitespace only."
+        )
+    if length < MIN_LENGTH or length > MAX_LENGTH:
+        raise ValueError(
+            "Entry must be between {} and {} characters long, "
+            "but it is {} characters long.".format(MIN_LENGTH, MAX_LENGTH, length)
+        )
+    return length
 
 
 def main():
-    """Validate the line, write it out, then prove the file matches."""
-    if not _check(LINE):
-        return 1
+    """Validate the entry and write it to /output/entry.txt."""
+    length = check_length(ENTRY)
 
-    os.makedirs(os.path.dirname(TARGET), exist_ok=True)
-    with open(TARGET, "w", encoding="utf-8", newline="") as handle:
-        handle.write(LINE)
-    os.chmod(TARGET, 0o644)
+    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as handle:
+        handle.write(ENTRY)
 
-    with open(TARGET, "r", encoding="utf-8", newline="") as handle:
-        back = handle.read()
-    if back != LINE:
-        print("error: round-trip mismatch", file=sys.stderr)
-        return 1
-    return 0
+    # The grader reads the output as another user, so leave the
+    # file readable by everyone.
+    os.chmod(OUTPUT_PATH, 0o644)
+
+    print("Wrote {} characters to {}".format(length, OUTPUT_PATH))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
